@@ -19,7 +19,7 @@ function Summary({ scan }: { scan: ScanResult }) {
   ].filter(Boolean);
   return (
     <p className="summary" aria-live="polite">
-      <strong>{money(totals.atRisk)}</strong> of {money(totals.reserve)} in reserves is at risk across{' '}
+      <strong>{money(totals.atRisk)}</strong> is at risk against {money(totals.reserve)} in reserves across{' '}
       {plural(properties.length, 'property', 'properties')}: {parts.join(', ')}.
     </p>
   );

@@ -1,0 +1,148 @@
+/** Runs the real resolver functions against a small in-memory stand-in for Jira. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Api, Reply } from './core/api';
+
+interface FakeIssue {
+  id: string;
+  key: string;
+  fields: { summary: string; labels: string[]; description?: unknown };
+  properties: Record<string, unknown>;
+}
+
+const jira = vi.hoisted(() => ({
+  issues: [] as unknown[],
+  requiredField: false,
+  bulkError: false,
+  searches: [] as { jql: string; reconcileIssues?: number[] }[],
+}));
+const issues = () => jira.issues as FakeIssue[];
+
+vi.mock('@forge/api', () => {
+  const reply = (status: number, body?: unknown) => ({ ok: status < 300, status, json: async () => body });
+  const requestJira = async (path: string, { method, body }: { method: string; body?: string }) => {
+    const data = body ? JSON.parse(body) : undefined;
+    const all = jira.issues as FakeIssue[];
+    if (path === '/rest/api/3/search/jql') {
+      jira.searches.push(data);
+      const has = (i: FakeIssue, label: string) => i.fields.labels.includes(label);
+      const found = all.filter((i) =>
+        data.jql.startsWith('labels = "faultline-property"') ? has(i, 'faultline-property')
+        : data.jql.startsWith('labels = "faultline-demo"') ? has(i, 'faultline-demo')
+        : !has(i, 'faultline-property'),
+      );
+      const from = Number(data.nextPageToken ?? 0);
+      const to = from + data.maxResults;
+      return reply(200, { issues: found.slice(from, to), nextPageToken: to < found.length ? String(to) : null });
+    }
+    if (path.startsWith('/rest/api/3/project/search')) return reply(200, { values: [{ id: '100', key: 'OPS', name: 'Ops' }] });
+    if (/issuetypes\?/.test(path)) {
+      return reply(200, { issueTypes: [
+        { id: '1', name: 'Epic', subtask: false, hierarchyLevel: 1 },
+        { id: '2', name: 'Bug', subtask: false, hierarchyLevel: 0 },
+        { id: '3', name: 'Task', subtask: false, hierarchyLevel: 0 },
+      ] });
+    }
+    if (/issuetypes\/\d+\?/.test(path)) {
+      const field = (fieldId: string, required = false) => ({ fieldId, name: fieldId, required, hasDefaultValue: false });
+      const fields = [field('summary', true), field('labels'), field('description')];
+      if (jira.requiredField) fields.push(field('Cost center', true));
+      return reply(200, { fields, total: fields.length });
+    }
+    if (path === '/rest/api/3/issue/bulk') {
+      if (jira.bulkError) return reply(400, { issues: [], errors: [{ elementErrors: { errors: { labels: 'Not allowed' } } }] });
+      const created = data.issueUpdates.map((u: { fields: FakeIssue['fields'] & { issuetype: { id: string } }; properties?: { key: string; value: unknown }[] }) => {
+        expect(u.fields.issuetype.id).toBe('3');
+        const n = all.length + 1;
+        const issue = {
+          id: String(n), key: `OPS-${n}`, fields: { ...u.fields, labels: u.fields.labels ?? [] },
+          properties: Object.fromEntries((u.properties ?? []).map((p) => [p.key, p.value])),
+        };
+        all.push(issue);
+        return { id: issue.id };
+      });
+      return reply(201, { issues: created, errors: [] });
+    }
+    const [, id, key] = path.match(/issue\/(\d+)(?:\/properties\/(\w+))?$/)!;
+    const index = all.findIndex((i) => i.id === id);
+    if (method === 'DELETE') { all.splice(index, 1); return reply(204); }
+    if (method === 'PUT') { all[index].properties[key] = data; return reply(200); }
+    return key in all[index].properties ? reply(200, { key, value: all[index].properties[key] }) : reply(404, {});
+  };
+  return {
+    default: { asUser: () => ({ requestJira }) },
+    route: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw({ raw: parts }, ...values),
+  };
+});
+
+const { handler } = await import('./index');
+
+async function call<Name extends keyof Api>(name: Name, payload: Api[Name]['input']) {
+  const run = handler as unknown as (request: object, context: object) => Promise<Reply<Api[Name]['output']>>;
+  return run({ call: { functionKey: name, payload }, context: {} }, { principal: { accountId: 'user-1' } });
+}
+async function value<Name extends keyof Api>(name: Name, payload: Api[Name]['input']) {
+  const reply = await call(name, payload);
+  if (!reply.ok) throw new Error(reply.error);
+  return reply.value;
+}
+const addTicket = (id: string, summary: string) =>
+  issues().push({ id, key: `OPS-${id}`, fields: { summary, labels: [] }, properties: {} });
+
+beforeEach(() => {
+  Object.assign(jira, { issues: [], requiredField: false, bulkError: false, searches: [] });
+});
+
+describe('resolver', () => {
+  it('runs the demo path: seed, new ticket, confirm, undo, reset', async () => {
+    expect((await value('seedOptions', {})).suggestedId).toBe('100');
+    const { issueIds } = await value('seed', { projectId: '100' });
+    expect(issueIds).toHaveLength(10);
+
+    const seeded = await value('scan', { recentIds: issueIds });
+    expect(seeded.analysis.totals).toEqual({ reserve: 235000, atRisk: 45000 });
+    expect(jira.searches.at(-1)?.reconcileIssues).toEqual(issueIds.map(Number));
+
+    addTicket('900', 'Corbel Mech halted roof work, lien filed');
+    const [item] = (await value('scan', { recentIds: [] })).analysis.review;
+    expect(item).toMatchObject({ ticketId: '900', matchedText: 'Corbel Mech' });
+
+    const decision = { ticketId: '900', counterpartyKey: item.counterpartyKey };
+    await value('decide', { ...decision, action: 'confirm' });
+    expect(issues().find((i) => i.id === '900')?.properties.faultline_incident).toMatchObject({
+      v: 1,
+      links: { 'corbel mechanical': { decision: 'confirmed', by: 'user-1' } },
+      notARisk: null,
+    });
+    const after = await value('scan', { recentIds: ['900'] });
+    expect(after.analysis.totals.atRisk).toBe(207000);
+    expect(after.analysis.counts.Deficit).toBe(2);
+
+    await value('decide', { ...decision, action: 'undo-link' });
+    expect((await value('scan', { recentIds: [] })).analysis.review).toHaveLength(1);
+
+    await value('reset', {});
+    expect(issues().map((i) => i.id)).toEqual(['900']);
+  });
+
+  it('refuses to seed twice', async () => {
+    await value('seed', { projectId: '100' });
+    expect(await call('seed', { projectId: '100' })).toMatchObject({ ok: false, error: expect.stringContaining('already here') });
+    expect(issues()).toHaveLength(10);
+  });
+
+  it('explains required fields and passes on Jira errors', async () => {
+    jira.requiredField = true;
+    expect(await call('seed', { projectId: '100' })).toMatchObject({ ok: false, error: expect.stringContaining('Cost center') });
+    Object.assign(jira, { requiredField: false, bulkError: true });
+    expect(await call('seed', { projectId: '100' })).toEqual({ ok: false, error: 'labels: Not allowed' });
+  });
+
+  it('stops at 500 tickets and says so', async () => {
+    for (let i = 1; i <= 501; i++) addTicket(String(i), 'Routine check');
+    expect(await value('scan', { recentIds: [] })).toMatchObject({ scanned: 500, capped: true, hasDemo: false });
+  });
+
+  it('rejects a malformed decision', async () => {
+    expect((await call('decide', { ticketId: '../1', action: 'confirm', counterpartyKey: 'x' })).ok).toBe(false);
+  });
+});

@@ -89,8 +89,9 @@ th.number, td.number { text-align: right; }
 .number { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .property-row { cursor: pointer; }
 .property-row:hover { background: var(--ds-surface-hovered, #f0f1f2); }
+.row-toggle { display: flex; }
 .row-toggle, .row-toggle:hover:enabled { min-height: 0; padding: 0 4px; background: none; white-space: normal; text-align: left; }
-.chevron { display: inline-block; width: 20px; }
+.chevron { flex: 0 0 20px; }
 .detail-row > td { padding: 12px 12px 16px 24px; background: var(--ds-surface-sunken, #f8f8f8); }
 .detail-row li { margin-top: 12px; }
 .exposure { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; }

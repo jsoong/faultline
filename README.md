@@ -1,47 +1,88 @@
-# Forge Hello World
+# Faultline
 
-This project contains a Forge app written in JavaScript that displays `Hello World!` in a Jira global page.
+Faultline is a Jira app for facilities and real-estate operations teams that track work across several properties.
+It reads ordinary, unlinked Jira tickets, recognizes the contractor or tenant named in them even when the name is
+abbreviated or misspelled, and shows how much of each property's reserve is at stake.
 
-See [developer.atlassian.com/platform/forge/](https://developer.atlassian.com/platform/forge) for documentation and tutorials explaining Forge.
+- **Exact names count automatically.** `CORBEL MECHANICAL, L.L.C.` and `Corbel Mechanical` are the same company.
+- **Possible matches wait for a person.** `Corbel Mech` changes no dollar figure until someone clicks Confirm.
+- **Every result is explained.** Each ticket shows the company it names and the trouble word that counted.
+- **Worst case.** The page names the company whose trouble would push the most properties into Deficit.
 
-## Requirements
+Matching uses fixed rules. All data stays on Jira issues: the app has no storage of its own and calls no outside service.
 
-See [Set up Forge](https://developer.atlassian.com/platform/forge/set-up-forge/) for instructions to get set up.
+## Install
 
-## Quick start
-- Install top-level dependencies:
+1. Open the installation link supplied with the submission.
+2. Choose a Jira site you administer and accept the two permissions, `read:jira-work` and `write:jira-work`.
+3. In Jira, open **Apps > Faultline**.
+
+## Try it (testing instructions)
+
+You need permission to create, edit and delete issues in one Jira project.
+
+1. Open **Apps > Faultline**. On a site with no portfolio, choose a project and click **Seed demo portfolio**.
+   This creates 10 issues labelled `faultline-demo`.
+2. The page shows 4 properties: 2 Clear, 2 Exposed, 0 in Deficit, with $45,000 at risk.
+3. Create a normal Jira ticket with the summary `Corbel Mech halted roof work, lien filed`.
+4. Click **Rescan**. One possible match appears: Corbel Mech = Corbel Mechanical.
+   Jira search can take a few seconds to include a new ticket. If it is missing, rescan again.
+5. Click **Confirm**. Wrenwood Court Apartments and Fellstone Lofts drop into Deficit at −$12,000 each.
+6. Click a property to see its exposures and the tickets behind them.
+7. Try **Undo** and **Not a risk** under Scanned tickets. Decisions survive a reload.
+8. To clean up, choose **Demo > Delete demo issues**. The ticket from step 3 is yours, so delete it yourself.
+
+## How the numbers work
+
+- **At risk**: the property's own declared exposures to companies now in trouble, each counted once.
+- **Stressed headroom**: reserve minus at risk.
+- **Status**: Clear when nothing is at risk, Exposed when headroom is zero or more, Deficit when it is below zero.
+
+A ticket counts when it is open, names the company, contains a trouble word such as "halted", "lien" or "past due",
+and nobody has marked it Not a risk. Phrases such as "lien waiver" and "no delay" do not count.
+
+## Forge modules used
+
+| Module | Use |
+|---|---|
+| `jira:globalPage` | The Faultline page, built with Custom UI |
+| `function` | The resolver behind the page |
+
+Every Jira request runs as the current user, so people see and change only what Jira already allows them to.
+
+## Where the data lives
+
+| On the issue | Meaning |
+|---|---|
+| Label `faultline-property` | This issue is a property |
+| Label `faultline-demo` | This issue was created by Seed |
+| Issue property `faultline_property` | Name, reserve and exposures |
+| Issue property `faultline_incident` | Review decisions, with who made them and when |
+
+## Known limits
+
+- Exposures are entered by hand. There is no form for them yet: Seed creates the demo portfolio, and a real one needs
+  the `faultline_property` issue property set through the Jira REST API.
+- General negation is not understood. "The lien was never filed" still counts.
+- A trouble word counts against every company named in the same ticket.
+- Ticket comments are not read, only the summary and description.
+- A scan covers open tickets updated in the last 365 days, up to 500.
+- US dollars only.
+
+## Development
+
 ```
 npm install
+npm --prefix static/ui install
+npm test                          # unit tests
+npm --prefix static/ui run dev    # the page with sample data, no Jira needed
+npm run build                     # must run before forge deploy
+forge deploy --non-interactive -e development
 ```
 
-- Install dependencies (inside of the `static/hello-world` directory):
-```
-npm install
-```
+Matching, the trouble rule and the exposure math are in `src/core`, which has no Forge imports. Jira calls are in
+`src/jira.ts`, resolver functions in `src/index.ts` and the page in `static/ui`.
 
-- Modify your app by editing the files in `static/hello-world/src/`.
+## Credits
 
-- Build your app (inside of the `static/hello-world` directory):
-```
-npm run build
-```
-
-- Deploy your app by running:
-```
-forge deploy
-```
-
-- Install your app in an Atlassian site by running:
-```
-forge install
-```
-
-### Notes
-- Use the `forge deploy` command when you want to persist code changes.
-- Use the `forge install` command when you want to install the app on a new site.
-- Once the app is installed on a site, the site picks up the new app changes you deploy without needing to rerun the install command.
-
-## Support
-
-See [Get help](https://developer.atlassian.com/platform/forge/get-help/) for how to get help and provide feedback.
-
+The demo companies and properties are invented. This app was built with Claude Code.
