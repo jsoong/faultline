@@ -57,7 +57,7 @@ Every Jira request runs as the current user, so people see and change only what 
 | Label `faultline-property` | This issue is a property |
 | Label `faultline-demo` | This issue was created by Seed |
 | Issue property `faultline_property` | Name, reserve and exposures |
-| Issue property `faultline_incident` | Review decisions, with who made them and when |
+| Issue property `faultline_incident` | Review decisions and when they were made, not who made them |
 
 ## Known limits
 

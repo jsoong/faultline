@@ -19,8 +19,8 @@ export interface PropertyData {
   counterparties: Counterparty[];
 }
 
+/** When a decision was made. Who made it is deliberately not stored. */
 export interface Stamp {
-  by: string;
   at: string;
 }
 

@@ -18,7 +18,7 @@ const ticket = (n: number, summary: string, extra: Partial<Ticket> = {}): Ticket
   ...extra,
 });
 const seeded = DEMO_TICKETS.map((summary, i) => ticket(i + 5, summary));
-const stamp = { by: 'someone', at: '2026-12-22T12:00:00Z' };
+const stamp = { at: '2026-12-22T12:00:00Z' };
 const corbelMech = 'Corbel Mech halted roof work, lien filed';
 const headrooms = (tickets: Ticket[]) =>
   Object.fromEntries(analyze(properties, tickets).properties.map((p) => [p.name, [p.headroom, p.status]]));

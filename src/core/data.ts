@@ -2,7 +2,7 @@
  * Checks for the JSON stored on Jira issues. Anyone who can edit an issue can
  * change its properties, so nothing read from Jira is trusted blindly.
  */
-import type { Counterparty, IncidentData, PropertyData } from './types';
+import type { Counterparty, IncidentData, PropertyData, Stamp } from './types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -34,14 +34,14 @@ export function parseIncidentData(value: unknown): IncidentData | null {
   const links: IncidentData['links'] = {};
   for (const [key, link] of Object.entries(isRecord(value.links) ? value.links : {})) {
     if (isRecord(link) && (link.decision === 'confirmed' || link.decision === 'rejected')) {
-      links[key] = { decision: link.decision, by: String(link.by ?? ''), at: String(link.at ?? '') };
+      links[key] = { decision: link.decision, at: String(link.at ?? '') };
     }
   }
   const mark = value.notARisk;
   return {
     v: 1,
     links,
-    notARisk: isRecord(mark) ? { by: String(mark.by ?? ''), at: String(mark.at ?? '') } : null,
+    notARisk: isRecord(mark) ? { at: String(mark.at ?? '') } : null,
   };
 }
 
@@ -52,7 +52,7 @@ export function applyDecision(
   current: IncidentData | null,
   action: DecisionAction,
   counterpartyKey: string,
-  stamp: { by: string; at: string },
+  stamp: Stamp,
 ): IncidentData {
   const links = { ...current?.links };
   let notARisk = current?.notARisk ?? null;

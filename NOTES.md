@@ -16,3 +16,5 @@ Choices made where the brief was silent or two instructions disagreed.
   or click Undo on it. Otherwise the next Seed starts with two properties already in Deficit.
 - **Slices 6 and 7 were not started.** The brief allows them only after slice 5 is confirmed working in production, and
   the app was not installed on any site when the build finished.
+- **No account IDs are stored.** The brief's `by` field was removed from `faultline_incident` at Jason's request. Only the
+  time of each decision is kept.

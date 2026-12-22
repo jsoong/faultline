@@ -108,11 +108,18 @@ describe('resolver', () => {
 
     const decision = { ticketId: '900', counterpartyKey: item.counterpartyKey };
     await value('decide', { ...decision, action: 'confirm' });
-    expect(issues().find((i) => i.id === '900')?.properties.faultline_incident).toMatchObject({
+    // toEqual fails on extra fields, so this also proves that no account ID is saved.
+    expect(issues().find((i) => i.id === '900')?.properties.faultline_incident).toEqual({
       v: 1,
-      links: { 'corbel mechanical': { decision: 'confirmed', by: 'user-1' } },
+      links: { 'corbel mechanical': { decision: 'confirmed', at: expect.any(String) } },
       notARisk: null,
     });
+    await value('decide', { ...decision, action: 'not-a-risk' });
+    expect(issues().find((i) => i.id === '900')?.properties.faultline_incident).toMatchObject({
+      notARisk: { at: expect.any(String) },
+    });
+    expect(JSON.stringify(issues())).not.toContain('user-1');
+    await value('decide', { ...decision, action: 'undo-not-a-risk' });
     const after = await value('scan', { recentIds: ['900'] });
     expect(after.analysis.totals.atRisk).toBe(207000);
     expect(after.analysis.counts.Deficit).toBe(2);

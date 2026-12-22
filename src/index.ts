@@ -26,11 +26,11 @@ const resolver = new Resolver();
 /** Registers a resolver function whose input and output are described in core/api.ts. */
 function define<Name extends keyof Api>(
   name: Name,
-  work: (input: Api[Name]['input'], accountId: string) => Promise<Api[Name]['output']>,
+  work: (input: Api[Name]['input']) => Promise<Api[Name]['output']>,
 ) {
-  resolver.define(name, async ({ payload, context }): Promise<Reply<Api[Name]['output']>> => {
+  resolver.define(name, async ({ payload }): Promise<Reply<Api[Name]['output']>> => {
     try {
-      return { ok: true, value: await work((payload ?? {}) as Api[Name]['input'], String(context.accountId ?? '')) };
+      return { ok: true, value: await work((payload ?? {}) as Api[Name]['input']) };
     } catch (error) {
       // Anything else must reach Forge. That includes the error that makes Forge ask the user for access.
       if (error instanceof jira.UserFacingError) return { ok: false, error: error.message };
@@ -189,7 +189,7 @@ define('reset', async () => {
 const LINK_ACTIONS: DecisionAction[] = ['confirm', 'reject', 'undo-link'];
 const RISK_ACTIONS: DecisionAction[] = ['not-a-risk', 'undo-not-a-risk'];
 
-define('decide', async ({ ticketId, action, counterpartyKey }, accountId) => {
+define('decide', async ({ ticketId, action, counterpartyKey }) => {
   const valid =
     isIssueId(ticketId) &&
     (RISK_ACTIONS.includes(action) ||
@@ -197,7 +197,7 @@ define('decide', async ({ ticketId, action, counterpartyKey }, accountId) => {
   if (!valid) throw new jira.UserFacingError('That decision could not be read. Rescan and try again.');
 
   const current = parseIncidentData(await jira.getIssueProperty(ticketId, INCIDENT_KEY));
-  const stamp = { by: accountId, at: new Date().toISOString() };
+  const stamp = { at: new Date().toISOString() };
   await jira.setIssueProperty(ticketId, INCIDENT_KEY, applyDecision(current, action, counterpartyKey, stamp));
   return { issueIds: [ticketId] };
 });

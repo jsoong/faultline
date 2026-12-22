@@ -55,7 +55,7 @@ const handlers: { [Name in keyof Api]: (input: Api[Name]['input']) => Api[Name][
     return { issueIds: [] };
   },
   decide: ({ ticketId, action, counterpartyKey }) => {
-    const stamp = { by: 'you', at: new Date().toISOString() };
+    const stamp = { at: new Date().toISOString() };
     tickets = tickets.map((t) =>
       t.id === ticketId ? { ...t, incident: applyDecision(t.incident, action, counterpartyKey, stamp) } : t,
     );
