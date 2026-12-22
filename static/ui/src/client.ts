@@ -29,10 +29,26 @@ export async function enableTheme() {
   await view.theme.enable().catch(() => undefined);
 }
 
+/**
+ * The Jira site's address, for example https://example.atlassian.net.
+ * The page itself is served from Atlassian's CDN, so a relative link would point there instead.
+ */
+let siteUrl = MOCK ? 'https://example.atlassian.net' : '';
+
+export async function loadSiteUrl() {
+  if (MOCK) return;
+  const { view } = await loadBridge();
+  // If this fails, links have no address to copy, but clicking them still works.
+  siteUrl = await view.getContext().then((context) => context.siteUrl.replace(/\/+$/, '')).catch(() => '');
+}
+
+export const issueUrl = (key: string) => (siteUrl ? `${siteUrl}/browse/${key}` : undefined);
+
+/** Opens the issue in a new tab. The iframe is not allowed to open tabs itself, so Jira does it. */
 export async function openIssue(key: string) {
   if (MOCK) return;
   const { router } = await loadBridge();
-  await router.open(`/browse/${key}`);
+  await router.open(issueUrl(key) ?? `/browse/${key}`);
 }
 
 /**

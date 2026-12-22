@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Api, ScanResult } from '../../../src/core/api';
 import type { DecisionAction } from '../../../src/core/data';
-import { call, enableTheme, recentIssueIds, rememberIssues } from './client';
+import { call, enableTheme, loadSiteUrl, recentIssueIds, rememberIssues } from './client';
 import { DemoMenu, SeedForm } from './Demo';
 import { money, plural } from './format';
 import { PropertyTable } from './PropertyTable';
@@ -70,7 +70,8 @@ export function App() {
 
   useEffect(() => {
     void enableTheme();
-    void run();
+    // Links need the site address, so it is loaded before the first results are shown.
+    void loadSiteUrl().then(() => run());
   }, [run]);
 
   const decide: Decide = (ticketId, action, counterpartyKey = '') =>
