@@ -1,0 +1,23 @@
+modules:
+  jira:globalPage:
+    - key: faultline-page
+      resource: main
+      resolver:
+        function: resolver
+      title: Faultline
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: static/ui/dist
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/1d9d70f2-cb22-4330-b874-c81149db217f
