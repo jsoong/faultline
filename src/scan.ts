@@ -53,9 +53,8 @@ export async function scanJira(recentIds: string[] = []): Promise<ScanResult> {
   const properties: PropertyIssue[] = [];
   const unreadable: string[] = [];
   await jira.inBatches(propertySearch.issues, 10, async (issue) => {
-    const data = parsePropertyData(
-      issue.properties?.[PROPERTY_KEY] ?? (await jira.getIssueProperty(issue.id, PROPERTY_KEY)),
-    );
+    const fromSearch = recent.includes(issue.id) ? undefined : issue.properties?.[PROPERTY_KEY];
+    const data = parsePropertyData(fromSearch ?? (await jira.getIssueProperty(issue.id, PROPERTY_KEY)));
     if (data) properties.push({ id: issue.id, key: issue.key, data });
     else unreadable.push(issue.key);
   });

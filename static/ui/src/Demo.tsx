@@ -1,42 +1,16 @@
-import { useEffect, useState } from 'react';
-import type { SeedOptions } from '../../../src/core/api';
-import { call } from './client';
+import { useState } from 'react';
+import { ProjectSelect } from './ProjectSelect';
 
 interface SeedFormProps {
   busy: boolean;
   onSeed: (projectId: string) => void;
 }
 
-/** Project picker and Seed button. It suggests the first project that can hold the demo. */
 export function SeedForm({ busy, onSeed }: SeedFormProps) {
-  const [options, setOptions] = useState<SeedOptions | null>(null);
   const [projectId, setProjectId] = useState('');
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    call('seedOptions', {})
-      .then((found) => {
-        setOptions(found);
-        setProjectId(found.suggestedId ?? found.projects[0]?.id ?? '');
-      })
-      .catch((e: Error) => setError(e.message));
-  }, []);
-
-  if (error) return <p className="error" role="alert">{error}</p>;
-  if (options?.projects.length === 0) {
-    return <p>You need permission to create issues in at least one Jira project to seed the demo.</p>;
-  }
   return (
     <div className="seed-form">
-      <label>
-        Create the demo issues in{' '}
-        <select value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={busy || !options}>
-          {!options && <option>Finding projects…</option>}
-          {options?.projects.map((p) => (
-            <option key={p.id} value={p.id}>{p.name} ({p.key})</option>
-          ))}
-        </select>
-      </label>
+      <ProjectSelect label="Create the demo issues in" value={projectId} onChange={setProjectId} disabled={busy} />
       <button className="primary" onClick={() => onSeed(projectId)} disabled={busy || !projectId}>
         Seed demo portfolio
       </button>

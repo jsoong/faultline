@@ -27,7 +27,7 @@ section { margin-top: 32px; }
 section > h2 + * { margin-top: 8px; }
 .muted, footer { color: var(--muted); }
 
-button, select {
+button, select, input {
   min-height: 32px;
   padding: 6px 12px;
   border: 0;
@@ -38,7 +38,7 @@ button, select {
   font-weight: 500;
   white-space: nowrap;
 }
-select { font-weight: 400; border: 1px solid var(--ds-border-input, #8c8f97); background: var(--ds-background-input, #ffffff); max-width: 100%; }
+select, input { font-weight: 400; border: 1px solid var(--ds-border-input, #8c8f97); background: var(--ds-background-input, #ffffff); max-width: 100%; }
 button { cursor: pointer; }
 button:hover:enabled { background: var(--neutral-hover); }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
@@ -63,7 +63,21 @@ a:hover { text-decoration: underline; }
   box-shadow: var(--ds-shadow-overlay, 0 8px 12px #1e1f2126, 0 0 1px #1e1f214f);
 }
 .seed-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.seed-form label { display: grid; gap: 4px; max-width: 100%; }
+.field { display: grid; gap: 4px; max-width: 100%; color: var(--muted); font-size: 12px; }
+.field input, .field select { width: 100%; font-size: 14px; }
+.form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.form-row .field { flex: 0 1 140px; }
+.form-row .grow { flex: 1 1 200px; }
+.form-row .project { flex: 1 1 200px; }
+.add-property { gap: 20px; }
+.card .error, .detail-row .error { margin-top: 0; padding: 8px 12px; }
+.detail-row > td > * + * { margin-top: 12px; }
+.detail-row form { display: grid; gap: 8px; }
+.empty .add-property, .own-property { margin-top: 24px; }
+.section-header { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+fieldset { display: grid; gap: 12px; justify-items: stretch; min-width: 0; margin: 0; padding: 0; border: 0; }
+fieldset > button { justify-self: start; }
+legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
 
 .summary { margin-top: 20px; font-size: 20px; line-height: 28px; }
 .loading, .empty { margin-top: 32px; }

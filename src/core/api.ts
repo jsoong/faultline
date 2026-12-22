@@ -1,5 +1,5 @@
 /** What the page and the resolver say to each other. */
-import type { DecisionAction } from './data';
+import type { DecisionAction, PropertyDraft } from './data';
 import type { Analysis } from './types';
 
 export interface ScanResult {
@@ -29,6 +29,9 @@ export interface Api {
   scan: { input: { recentIds: string[] }; output: ScanResult };
   seedOptions: { input: Record<string, never>; output: SeedOptions };
   seed: { input: { projectId: string }; output: { issueIds: string[] } };
+  addProperty: { input: { projectId: string; draft: PropertyDraft }; output: { issueIds: string[] } };
+  /** `reserve` is the text as typed, for example "60,000". */
+  setReserve: { input: { propertyId: string; reserve: string }; output: { issueIds: string[] } };
   reset: { input: Record<string, never>; output: { issueIds: string[] } };
   decide: {
     input: { ticketId: string; action: DecisionAction; counterpartyKey: string };

@@ -14,7 +14,8 @@ Choices made where the brief was silent or two instructions disagreed.
 - **Reset** deletes up to 50 issues per click. Seed creates 10.
 - **Reset keeps your own tickets**, including decisions on them. Before repeating the demo, delete the Corbel Mech ticket
   or click Undo on it. Otherwise the next Seed starts with two properties already in Deficit.
-- **Slices 6 and 7 were not started.** The brief allows them only after slice 5 is confirmed working in production, and
-  the app was not installed on any site when the build finished.
 - **No account IDs are stored.** The brief's `by` field was removed from `faultline_incident` at Jason's request. Only the
   time of each decision is kept.
+- **Rovo agent.** It answers unknown or ambiguous company names with a question instead of a guess. It needed no new scope.
+- **Property issue descriptions hold no amounts**, because they would be wrong after the reserve is edited.
+- **Reserve edits** change only the reserve and keep everything else stored on the property.

@@ -182,7 +182,7 @@ export async function createIssues(issues: NewIssue[]): Promise<string[]> {
   const reasons = failed.length > 0 ? failed.map((f) => errorText(f.elementErrors)) : [errorText(body as JiraErrorBody)];
   const reason = [...new Set(reasons.filter(Boolean))].join(' ') || `Jira returned an error (${response.status}).`;
   throw new UserFacingError(
-    created.length > 0 ? `${reason} ${created.length} demo issues were created. Use Reset demo to remove them.` : reason,
+    created.length > 0 ? `${reason} ${created.length} demo issues were created. Use the Demo menu to delete them.` : reason,
   );
 }
 

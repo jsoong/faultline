@@ -4,7 +4,7 @@
  */
 import { analyze } from '../../../src/core/analyze';
 import type { Api } from '../../../src/core/api';
-import { applyDecision } from '../../../src/core/data';
+import { applyDecision, checkPropertyDraft, parseDollars } from '../../../src/core/data';
 import { DEMO_PROPERTIES, DEMO_TICKETS } from '../../../src/core/demo';
 import type { PropertyIssue, Ticket } from '../../../src/core/types';
 import type { Call } from './client';
@@ -47,6 +47,19 @@ const handlers: { [Name in keyof Api]: (input: Api[Name]['input']) => Api[Name][
   seed: () => {
     properties = makeProperties();
     tickets = [...tickets, ...makeTickets()];
+    return { issueIds: [] };
+  },
+  addProperty: ({ draft }) => {
+    const checked = checkPropertyDraft(draft);
+    if ('error' in checked) throw new Error(checked.error);
+    const id = String(100 + properties.length);
+    properties = [...properties, { id, key: `OPS-${id}`, data: checked.data }];
+    return { issueIds: [] };
+  },
+  setReserve: ({ propertyId, reserve }) => {
+    const amount = parseDollars(reserve);
+    if (amount === null) throw new Error('Enter the reserve in whole dollars, for example 60,000.');
+    properties = properties.map((p) => (p.id === propertyId ? { ...p, data: { ...p.data, reserve: amount } } : p));
     return { issueIds: [] };
   },
   reset: () => {

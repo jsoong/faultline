@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Api, ScanResult } from '../../../src/core/api';
-import type { DecisionAction } from '../../../src/core/data';
+import type { DecisionAction, PropertyDraft } from '../../../src/core/data';
+import { AddProperty } from './AddProperty';
 import { call, enableTheme, loadSiteUrl, recentIssueIds, rememberIssues } from './client';
 import { DemoMenu, SeedForm } from './Demo';
 import { money, plural } from './format';
@@ -46,8 +47,9 @@ export function App() {
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
+  const [adding, setAdding] = useState(false);
 
-  /** Runs a job, then rescans. Buttons stay disabled until both are finished. */
+  /** Runs a job, then rescans. Buttons stay disabled until both are finished. Resolves to true on success. */
   const run = useCallback(async (job?: () => Promise<{ issueIds: string[] }>) => {
     const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
     let problem = '';
@@ -66,6 +68,7 @@ export function App() {
     }
     setError(problem);
     setBusy(false);
+    return problem === '';
   }, []);
 
   useEffect(() => {
@@ -78,6 +81,9 @@ export function App() {
     void run(() => call('decide', { ticketId, action, counterpartyKey } satisfies Api['decide']['input']));
   const seed = (projectId: string) => void run(() => call('seed', { projectId }));
   const reset = () => void run(() => call('reset', {}));
+
+  const addProperty = (projectId: string, draft: PropertyDraft) => run(() => call('addProperty', { projectId, draft }));
+  const saveReserve = (propertyId: string, reserve: string) => run(() => call('setReserve', { propertyId, reserve }));
 
   const empty = scan !== null && scan.analysis.properties.length === 0;
 
@@ -110,6 +116,13 @@ export function App() {
         <section className="empty">
           <p>No properties yet. Seed a demo portfolio of 4 properties and 6 tickets to see how Faultline works.</p>
           {!scan.hasDemo && <SeedForm busy={busy} onSeed={seed} />}
+          {!adding && (
+            <p className="own-property">
+              Ready to use your own data?{' '}
+              <button className="link" disabled={busy} onClick={() => setAdding(true)}>Add a property</button>
+            </p>
+          )}
+          {adding && <AddProperty busy={busy} onAdd={addProperty} onClose={() => setAdding(false)} />}
         </section>
       )}
 
@@ -118,7 +131,14 @@ export function App() {
           <Summary scan={scan} />
           <WorstCase scan={scan} />
           <ReviewCards items={scan.analysis.review} busy={busy} decide={decide} />
-          <PropertyTable properties={scan.analysis.properties} tickets={scan.analysis.tickets} />
+          <PropertyTable
+            properties={scan.analysis.properties}
+            tickets={scan.analysis.tickets}
+            busy={busy}
+            onSaveReserve={saveReserve}
+            onAddProperty={() => setAdding(true)}
+          />
+          {adding && <AddProperty busy={busy} onAdd={addProperty} onClose={() => setAdding(false)} />}
           <TicketList tickets={scan.analysis.tickets} busy={busy} decide={decide} />
         </>
       )}

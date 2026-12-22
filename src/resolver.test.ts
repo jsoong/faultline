@@ -145,6 +145,32 @@ describe('resolver', () => {
     expect(await call('seed', { projectId: '100' })).toEqual({ ok: false, error: 'labels: Not allowed' });
   });
 
+  it('adds a real property, edits its reserve and leaves it alone on reset', async () => {
+    await value('seed', { projectId: '100' });
+    const draft = {
+      name: 'Pier 4',
+      reserve: '20,000',
+      counterparties: [{ name: 'Harbor Flooring', role: 'vendor' as const, exposure: '25,000', basis: 'Lobby floor' }],
+    };
+    const { issueIds } = await value('addProperty', { projectId: '100', draft });
+    const added = issues().find((i) => i.id === issueIds[0])!;
+    expect(added.fields.labels).toEqual(['faultline-property']);
+    addTicket('901', 'Harbor Flooring in default');
+    const pier = async (recentIds: string[]) =>
+      (await value('scan', { recentIds })).analysis.properties.find((p) => p.name === 'Pier 4');
+    expect(await pier(issueIds)).toMatchObject({ reserve: 20000, headroom: -5000, status: 'Deficit' });
+
+    await value('setReserve', { propertyId: added.id, reserve: '$30,000' });
+    expect(await pier(issueIds)).toMatchObject({ reserve: 30000, headroom: 5000, status: 'Exposed' });
+    expect(added.properties.faultline_property).toMatchObject({ counterparties: [{ name: 'Harbor Flooring', exposure: 25000 }] });
+
+    expect((await call('setReserve', { propertyId: added.id, reserve: '30k' })).ok).toBe(false);
+    expect((await call('setReserve', { propertyId: '901', reserve: '5' })).ok).toBe(false); // An ordinary ticket.
+    expect((await call('addProperty', { projectId: '100', draft: { ...draft, name: '' } })).ok).toBe(false);
+    await value('reset', {});
+    expect(issues().map((i) => i.id)).toEqual([added.id, '901']);
+  });
+
   it('stops at 500 tickets and says so', async () => {
     for (let i = 1; i <= 501; i++) addTicket(String(i), 'Routine check');
     expect(await value('scan', { recentIds: [] })).toMatchObject({ scanned: 500, capped: true, hasDemo: false });

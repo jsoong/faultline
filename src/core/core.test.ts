@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adfToText } from './adf';
 import { analyze } from './analyze';
-import { applyDecision, parseIncidentData, parsePropertyData } from './data';
+import { applyDecision, checkPropertyDraft, parseDollars, parseIncidentData, parsePropertyData } from './data';
 import { DEMO_PROPERTIES, DEMO_TICKETS } from './demo';
 import { compareNames, findNames, normalizeName } from './matching';
 import { findTroubleWords } from './trouble';
@@ -95,6 +95,31 @@ describe('stored data', () => {
     expect(parsePropertyData({ name: 'X', reserve: 'lots', counterparties: [] })).toBeNull();
     expect(parsePropertyData(DEMO_PROPERTIES[0])).toEqual(DEMO_PROPERTIES[0]);
     expect(parseIncidentData({ links: { a: { decision: 'maybe' } } })).toEqual({ v: 1, links: {}, notARisk: null });
+  });
+});
+
+describe('typed input', () => {
+  it.each([
+    ['60000', 60000], ['60,000', 60000], [' $1,250,000 ', 1250000], ['0', 0],
+    ['', null], ['60k', null], ['6,00', null], ['-5', null], ['12.50', null], ['1e5', null], [60000, null],
+  ])('reads %j as %j', (text, expected) => expect(parseDollars(text)).toBe(expected));
+
+  it('accepts a complete property and explains what is missing from others', () => {
+    const row = { name: ' Harbor  Flooring LLC ', role: 'tenant' as const, exposure: '$9,000', basis: '' };
+    const draft = { name: 'Pier 4', reserve: '20,000', counterparties: [row] };
+    expect(checkPropertyDraft(draft)).toEqual({
+      data: {
+        v: 1, name: 'Pier 4', reserve: 20000,
+        counterparties: [{ id: 'c1', name: 'Harbor Flooring LLC', role: 'tenant', exposure: 9000, basis: '' }],
+      },
+    });
+    const errorFor = (change: object) => (checkPropertyDraft({ ...draft, ...change }) as { error: string }).error;
+    expect(errorFor({ name: ' ' })).toContain('property name');
+    expect(errorFor({ reserve: 'lots' })).toContain('reserve');
+    expect(errorFor({ counterparties: [] })).toContain('at least one');
+    expect(errorFor({ counterparties: [{ ...row, name: 'LLC' }] })).toContain('row 1');
+    expect(errorFor({ counterparties: [{ ...row, exposure: '' }] })).toContain('exposure');
+    expect(checkPropertyDraft(null)).toHaveProperty('error');
   });
 });
 

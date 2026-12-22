@@ -30,9 +30,11 @@ You need permission to create, edit and delete issues in one Jira project.
 5. Click **Confirm**. Wrenwood Court Apartments and Fellstone Lofts drop into Deficit at −$12,000 each.
 6. Click a property to see its exposures and the tickets behind them.
 7. Try **Undo** and **Not a risk** under Scanned tickets. Decisions survive a reload.
-8. If the site has Rovo, open Rovo chat, choose the **Faultline Analyst** agent and ask "What is our exposure to
+8. Expand a property and click **Edit reserve**, or click **Add property** to enter one of your own.
+9. If the site has Rovo, open Rovo chat, choose the **Faultline Analyst** agent and ask "What is our exposure to
    Corbel Mechanical?"
-9. To clean up, choose **Demo > Delete demo issues**. The ticket from step 3 is yours, so delete it yourself.
+10. To clean up, choose **Demo > Delete demo issues**. The ticket from step 3 and any property you
+    added are yours, so delete those issues in Jira.
 
 ## How the numbers work
 
@@ -67,8 +69,8 @@ Every Jira request runs as the current user, so people see and change only what 
 
 ## Known limits
 
-- Exposures are entered by hand. There is no form for them yet: Seed creates the demo portfolio, and a real one needs
-  the `faultline_property` issue property set through the Jira REST API.
+- Reserves and exposures are entered by hand. After a property is saved, only its reserve can be edited in Faultline. To
+  change its companies, delete the Jira issue and add the property again.
 - General negation is not understood. "The lien was never filed" still counts.
 - A trouble word counts against every company named in the same ticket.
 - Ticket comments are not read, only the summary and description.

@@ -2,6 +2,8 @@ import { Fragment, useState } from 'react';
 import type { ExposureResult, PropertyResult, TicketResult } from '../../../src/core/types';
 import { money, quoted } from './format';
 import { IssueLink } from './IssueLink';
+import { ReserveEditor } from './ReserveEditor';
+import type { SaveReserve } from './ReserveEditor';
 
 function Exposure({ exposure, tickets }: { exposure: ExposureResult; tickets: TicketResult[] }) {
   const behind = tickets.filter((t) => exposure.ticketKeys.includes(t.key));
@@ -24,11 +26,22 @@ function Exposure({ exposure, tickets }: { exposure: ExposureResult; tickets: Ti
   );
 }
 
-export function PropertyTable({ properties, tickets }: { properties: PropertyResult[]; tickets: TicketResult[] }) {
+interface Props {
+  properties: PropertyResult[];
+  tickets: TicketResult[];
+  busy: boolean;
+  onSaveReserve: SaveReserve;
+  onAddProperty: () => void;
+}
+
+export function PropertyTable({ properties, tickets, busy, onSaveReserve, onAddProperty }: Props) {
   const [openId, setOpenId] = useState('');
   return (
     <section>
-      <h2>Properties</h2>
+      <div className="section-header">
+        <h2>Properties</h2>
+        <button onClick={onAddProperty} disabled={busy}>Add property</button>
+      </div>
       <div className="table-scroll">
         <table>
           <thead>
@@ -61,6 +74,7 @@ export function PropertyTable({ properties, tickets }: { properties: PropertyRes
                   {open && (
                     <tr className="detail-row">
                       <td colSpan={5}>
+                        <ReserveEditor property={p} busy={busy} onSave={onSaveReserve} />
                         <p className="muted">
                           <IssueLink issueKey={p.key} /> What this property loses if a company fails it:
                         </p>
