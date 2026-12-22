@@ -1,25 +1,11 @@
 /** Resolver functions. Each one fetches from Jira, calls the core and returns JSON to the page. */
 import Resolver from '@forge/resolver';
-import { adfToText } from './core/adf';
-import { analyze } from './core/analyze';
 import type { Api, Reply } from './core/api';
-import { applyDecision, parseIncidentData, parsePropertyData } from './core/data';
+import { applyDecision, parseIncidentData } from './core/data';
 import type { DecisionAction } from './core/data';
 import { DEMO_PROPERTIES, DEMO_TICKETS } from './core/demo';
-import type { PropertyIssue, Ticket } from './core/types';
 import * as jira from './jira';
-
-const PROPERTY_LABEL = 'faultline-property';
-const DEMO_LABEL = 'faultline-demo';
-const PROPERTY_KEY = 'faultline_property';
-const INCIDENT_KEY = 'faultline_incident';
-const TICKET_LIMIT = 500;
-
-const PROPERTY_JQL = `labels = "${PROPERTY_LABEL}" ORDER BY created ASC`;
-const DEMO_JQL = `labels = "${DEMO_LABEL}" ORDER BY created ASC`;
-const TICKET_JQL =
-  `statusCategory != Done AND (labels is EMPTY OR labels != "${PROPERTY_LABEL}") ` +
-  'AND updated >= -365d ORDER BY updated DESC';
+import { DEMO_JQL, DEMO_LABEL, INCIDENT_KEY, PROPERTY_KEY, PROPERTY_LABEL, scanJira } from './scan';
 
 const resolver = new Resolver();
 
@@ -41,61 +27,7 @@ function define<Name extends keyof Api>(
 
 const isIssueId = (value: unknown): value is string => typeof value === 'string' && /^\d+$/.test(value);
 
-define('scan', async ({ recentIds }) => {
-  const recent = (Array.isArray(recentIds) ? recentIds : []).filter(isIssueId).slice(0, 50);
-  const [propertySearch, ticketSearch, demoSearch] = await Promise.all([
-    jira.searchIssues({
-      jql: PROPERTY_JQL,
-      fields: ['summary'],
-      properties: [PROPERTY_KEY],
-      limit: TICKET_LIMIT,
-      recentIds: recent,
-    }),
-    jira.searchIssues({
-      jql: TICKET_JQL,
-      fields: ['summary', 'description', 'status'],
-      properties: [INCIDENT_KEY],
-      limit: TICKET_LIMIT,
-      recentIds: recent,
-    }),
-    jira.searchIssues({ jql: DEMO_JQL, fields: ['id'], limit: 1, recentIds: recent }),
-  ]);
-
-  // Search results can hold an old copy of a property, so issues that just changed are read directly.
-  const fresh = new Map<string, unknown>();
-  await jira.inBatches(
-    ticketSearch.issues.filter((issue) => recent.includes(issue.id)),
-    10,
-    async (issue) => fresh.set(issue.id, await jira.getIssueProperty(issue.id, INCIDENT_KEY)),
-  );
-
-  const properties: PropertyIssue[] = [];
-  const unreadable: string[] = [];
-  await jira.inBatches(propertySearch.issues, 10, async (issue) => {
-    const data = parsePropertyData(
-      issue.properties?.[PROPERTY_KEY] ?? (await jira.getIssueProperty(issue.id, PROPERTY_KEY)),
-    );
-    if (data) properties.push({ id: issue.id, key: issue.key, data });
-    else unreadable.push(issue.key);
-  });
-
-  const tickets = ticketSearch.issues.map((issue): Ticket => ({
-    id: issue.id,
-    key: issue.key,
-    summary: issue.fields.summary ?? '',
-    description: adfToText(issue.fields.description),
-    done: issue.fields.status?.statusCategory?.key === 'done',
-    incident: parseIncidentData(fresh.has(issue.id) ? fresh.get(issue.id) : issue.properties?.[INCIDENT_KEY]),
-  }));
-
-  return {
-    analysis: analyze(properties, tickets),
-    scanned: tickets.length,
-    capped: ticketSearch.more,
-    unreadable,
-    hasDemo: demoSearch.issues.length > 0,
-  };
-});
+define('scan', ({ recentIds }) => scanJira((Array.isArray(recentIds) ? recentIds : []).filter(isIssueId)));
 
 /** Fields the seed fills in, or that Jira fills in by itself. */
 const HANDLED_FIELDS = new Set(['project', 'issuetype', 'summary', 'description', 'labels', 'reporter']);

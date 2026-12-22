@@ -75,6 +75,7 @@ vi.mock('@forge/api', () => {
 });
 
 const { handler } = await import('./index');
+const { getCounterpartyExposure, getPortfolioExposure } = await import('./agent');
 
 async function call<Name extends keyof Api>(name: Name, payload: Api[Name]['input']) {
   const run = handler as unknown as (request: object, context: object) => Promise<Reply<Api[Name]['output']>>;
@@ -151,5 +152,47 @@ describe('resolver', () => {
 
   it('rejects a malformed decision', async () => {
     expect((await call('decide', { ticketId: '../1', action: 'confirm', counterpartyKey: 'x' })).ok).toBe(false);
+  });
+});
+
+describe('agent actions', () => {
+  it('reports the same numbers as the page, and keeps possible matches out of them', async () => {
+    await value('seed', { projectId: '100' });
+    addTicket('900', 'Corbel Mech halted roof work, lien filed');
+    expect(await getPortfolioExposure()).toMatchObject({
+      totalReserves: 235000,
+      totalAtRisk: 45000,
+      propertiesByStatus: { Clear: 2, Exposed: 2, Deficit: 0 },
+      possibleMatchesNotCounted: [{ issueKey: 'OPS-900', possibleCompany: 'Corbel Mechanical', wouldAddAtRisk: 162000 }],
+      worstCase: { company: 'Corbel Mechanical', totalStake: 162000, morePropertiesIntoDeficit: 2 },
+    });
+
+    const before = await getCounterpartyExposure({ name: 'corbel mech' });
+    expect(before).toMatchObject({ found: true, nameMatch: 'possible', inTrouble: false, totalStake: 162000 });
+    expect(before).toMatchObject({
+      tickets: expect.arrayContaining([
+        expect.objectContaining({ issueKey: 'OPS-900', standing: 'possible match, not counted' }),
+        expect.objectContaining({ standing: 'mention, no trouble signal' }),
+      ]),
+      properties: expect.arrayContaining([
+        expect.objectContaining({ property: 'Fellstone Lofts', statusNow: 'Clear', headroomIfThisCompanyIsInTrouble: -12000, statusIfThisCompanyIsInTrouble: 'Deficit' }),
+      ]),
+    });
+
+    await value('decide', { ticketId: '900', counterpartyKey: 'corbel mechanical', action: 'confirm' });
+    expect(await getCounterpartyExposure({ name: 'Corbel Mechanical LLC' })).toMatchObject({
+      nameMatch: 'exact',
+      inTrouble: true,
+      totalStake: 162000,
+      properties: expect.arrayContaining([
+        expect.objectContaining({ property: 'Fellstone Lofts', headroomNow: -12000, headroomIfThisCompanyIsInTrouble: -12000 }),
+      ]),
+    });
+  });
+
+  it('asks instead of guessing when the name is unknown or missing', async () => {
+    await value('seed', { projectId: '100' });
+    expect(await getCounterpartyExposure({ name: 'Acme' })).toMatchObject({ found: false, knownCompanies: expect.any(Array) });
+    expect(await getCounterpartyExposure({})).toEqual({ error: 'A company name is required.' });
   });
 });

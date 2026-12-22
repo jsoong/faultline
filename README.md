@@ -30,7 +30,9 @@ You need permission to create, edit and delete issues in one Jira project.
 5. Click **Confirm**. Wrenwood Court Apartments and Fellstone Lofts drop into Deficit at −$12,000 each.
 6. Click a property to see its exposures and the tickets behind them.
 7. Try **Undo** and **Not a risk** under Scanned tickets. Decisions survive a reload.
-8. To clean up, choose **Demo > Delete demo issues**. The ticket from step 3 is yours, so delete it yourself.
+8. If the site has Rovo, open Rovo chat, choose the **Faultline Analyst** agent and ask "What is our exposure to
+   Corbel Mechanical?"
+9. To clean up, choose **Demo > Delete demo issues**. The ticket from step 3 is yours, so delete it yourself.
 
 ## How the numbers work
 
@@ -46,7 +48,11 @@ and nobody has marked it Not a risk. Phrases such as "lien waiver" and "no delay
 | Module | Use |
 |---|---|
 | `jira:globalPage` | The Faultline page, built with Custom UI |
-| `function` | The resolver behind the page |
+| `rovo:agent` | Faultline Analyst, which answers questions about exposure in Rovo chat |
+| `action` | Two read-only actions for the agent: `get-portfolio-exposure` and `get-counterparty-exposure` |
+| `function` | The resolver behind the page, and one function for each action |
+
+The agent uses the same scan as the page, so their numbers always agree. It cannot change anything.
 
 Every Jira request runs as the current user, so people see and change only what Jira already allows them to.
 
@@ -81,7 +87,8 @@ forge deploy --non-interactive -e development
 ```
 
 Matching, the trouble rule and the exposure math are in `src/core`, which has no Forge imports. Jira calls are in
-`src/jira.ts`, resolver functions in `src/index.ts` and the page in `static/ui`.
+`src/jira.ts`, the scan in `src/scan.ts`, resolver functions in `src/index.ts`, agent actions in `src/agent.ts` and the
+page in `static/ui`.
 
 ## Credits
 

@@ -17,7 +17,7 @@ import type {
 
 const sum = (numbers: number[]) => numbers.reduce((total, n) => total + n, 0);
 
-function statusOf(atRisk: number, headroom: number): Status {
+export function statusOf(atRisk: number, headroom: number): Status {
   if (atRisk === 0) return 'Clear';
   return headroom >= 0 ? 'Exposed' : 'Deficit';
 }
